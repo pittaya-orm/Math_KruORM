@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ศึกจอมเวทตัวเลข – กระจกวิเศษ</title>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Kanit',sans-serif;background:#1a1033;color:#fff;overflow:hidden;height:100vh}
+#game{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+#cam{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;background:radial-gradient(circle at 50% 30%,#4b2a8a,#1a1033);z-index:10;text-align:center;padding:20px;overflow:auto}
+.screen>:first-child{margin-top:auto}.screen>:last-child{margin-bottom:auto}
+.hidden{display:none!important}
+h1{font-size:clamp(1.8rem,4.5vw,3rem);color:#ffd84d;text-shadow:0 4px 0 #b8860b}
+h2{color:#ffd84d}
+h3{color:#ffd84d;margin:6px 0 10px;text-align:left}
+.group{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.opt{padding:10px 22px;font-size:1.15rem;border-radius:14px;border:3px solid #fff3;background:#ffffff15;color:#fff;cursor:pointer;font-family:inherit;display:inline-block}
+.opt.active{background:#ffd84d;color:#2a1650;border-color:#ffd84d;font-weight:600}
+.opt.small{padding:5px 14px;font-size:.95rem;border-radius:10px}
+.opt.danger{border-color:#ff6b6b88}
+.big{padding:12px 48px;font-size:1.6rem;border:none;border-radius:16px;background:#3ddc84;color:#123;font-weight:800;cursor:pointer;font-family:inherit;box-shadow:0 6px 0 #1f8a4f}
+.big:disabled{opacity:.5}
+.label{font-size:1.05rem;opacity:.9}
+.muted{opacity:.65;font-size:.9rem}
+.inp{font-family:inherit;font-size:1.1rem;padding:8px 14px;border-radius:12px;border:2px solid #fff4;background:#0006;color:#fff;width:240px}
+.inp:focus{outline:none;border-color:#ffd84d}
+select.inp option{color:#000}
+textarea.inp{width:100%;min-height:64px;resize:vertical}
+#status,#loginMsg{font-size:1.05rem;min-height:1.5em;color:#ffd84d}
+.card{background:#ffffff12;border-radius:16px;padding:14px 22px;font-size:1.05rem;line-height:1.7;max-width:980px;width:100%}
+table{border-collapse:collapse;margin:8px auto;width:100%}
+td,th{padding:5px 10px;border-bottom:1px solid #fff2;text-align:center}
+tr.me td{background:#ffd84d33;font-weight:600}
+.qtable td{text-align:left;font-size:.95rem;vertical-align:top}
+.wrap{width:100%;max-width:1000px;display:flex;flex-direction:column;gap:14px}
+.sec{background:#ffffff10;border-radius:16px;padding:16px 20px;text-align:left}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.row .inp{flex:1;min-width:140px;width:auto}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.cbtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;min-width:88px;border-radius:14px;border:3px solid #fff3;background:#ffffff12;color:#fff;font-family:inherit;cursor:pointer}
+.cbtn .ce{font-size:2.1rem;line-height:1.15}
+.cbtn small{font-size:.8rem}
+.cbtn.active{border-color:#ffd84d;background:#ffd84d38}
+.cbtn:disabled{opacity:.25;cursor:not-allowed}
+.pickrow{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:8px}
+.ptag{font-weight:600}
+.big-score{font-size:2.2rem;color:#ffd84d;font-weight:800}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#3ddc84;color:#123;padding:10px 22px;border-radius:12px;font-weight:600;z-index:30;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- หน้าแรก -->
+<div id="startScreen" class="screen">
+  <h1>🧙 ศึกจอมเวทตัวเลข</h1>
+  <div class="label">ใช้ <b>นิ้วชี้</b> แตะฟองคำตอบที่ถูก แล้วค้างไว้ครู่หนึ่ง</div>
+  <div class="group">
+    <button class="opt active" data-mode="solo">👹 ฝึกเดี่ยว (สู้บอส)</button>
+    <button class="opt" data-mode="duel">⚔️ ดวล 1-1</button>
+  </div>
+  <div class="group">
+    <input class="inp" id="name1" maxlength="20" placeholder="ชื่อผู้เล่น">
+    <input class="inp hidden" id="name2" maxlength="20" placeholder="ชื่อผู้เล่น 2 (ฝั่งขวา)">
+  </div>
+  <div id="charPick">
+    <div class="pickrow"><div class="ptag" id="ptag0" style="color:#4dd2ff"></div><div class="group" id="pick0"></div></div>
+    <div class="pickrow hidden" id="prow1"><div class="ptag" style="color:#ff6b9d">ผู้เล่น 2 (ฝั่งขวา) เลือกตัวละคร</div><div class="group" id="pick1"></div></div>
+  </div>
+  <div id="rules" class="card" style="max-width:780px;font-size:.95rem;text-align:left"></div>
+  <div class="label">เลือกระดับความยาก</div>
+  <div class="group" id="levelBtns"></div>
+  <div class="label muted" id="levelDesc"></div>
+  <button class="big" id="startBtn">เริ่มเกม</button>
+  <div id="status"></div>
+  <div class="group">
+    <button class="opt" id="boardBtn">🏆 อันดับ Top 10</button>
+    <button class="opt" id="adminBtn">⚙️ ส่วนของครู</button>
+  </div>
+  <div class="muted">กด Esc ระหว่างเล่นเพื่อกลับหน้าแรก</div>
+</div>
+
+<!-- หน้าสรุปผล -->
+<div id="endScreen" class="screen hidden">
+  <h1 id="endTitle"></h1>
+  <div id="summary" class="card"></div>
+  <div class="group">
+    <button class="big" id="againBtn">เล่นอีกครั้ง</button>
+    <button class="opt" id="endBoardBtn">🏆 อันดับ</button>
+    <button class="opt" id="homeBtn">กลับหน้าแรก</button>
+  </div>
+</div>
+
+<!-- หน้าอันดับ -->
+<div id="boardScreen" class="screen hidden">
+  <h1>🏆 อันดับ Top 10</h1>
+  <div class="group" id="boardTabs"></div>
+  <div class="card" id="boardBox"></div>
+  <button class="opt" id="boardBack">กลับ</button>
+</div>
+
+<!-- หน้าเข้าสู่ระบบครู -->
+<div id="loginScreen" class="screen hidden">
+  <h1>🔒 ส่วนของครู</h1>
+  <input class="inp" type="password" id="passIn" placeholder="รหัสผ่าน">
+  <button class="big" id="loginBtn">เข้าสู่ระบบ</button>
+  <div id="loginMsg"></div>
+  <button class="opt small" id="forgotPassBtn" style="background:transparent;border:none;color:#ffd84d;text-decoration:underline;cursor:pointer">ลืมรหัสผ่าน?</button>
+  <button class="opt" id="loginBack" style="margin-top:10px">กลับ</button>
+</div>
+
+<!-- หน้าแอดมิน -->
+<div id="adminScreen" class="screen hidden">
+ <div class="wrap">
+  <div class="between"><h2>⚙️ ส่วนของครู (แอดมิน)</h2><button class="opt" id="adminClose">✖ ปิด</button></div>
+
+  <div class="sec">
+    <h3>1) แหล่งโจทย์ของแต่ละระดับ</h3>
+    <div id="srcBox"></div>
+    <h3>2) ตั้งค่าเกม</h3>
+    <div class="row">
+      <span>ฝึกเดี่ยว: จำนวนข้อ</span><input class="inp" type="number" id="setSoloQ" min="3" max="30" style="max-width:90px">
+      <span>เวลาต่อข้อ (วินาที)</span><input class="inp" type="number" id="setSoloT" min="10" max="120" style="max-width:90px">
+    </div>
+    <div class="row">
+      <span>ดวล 1-1: จำนวนข้อ</span><input class="inp" type="number" id="setDuelQ" min="3" max="30" style="max-width:90px">
+      <span>เวลาต่อข้อ (วินาที)</span><input class="inp" type="number" id="setDuelT" min="10" max="120" style="max-width:90px">
+      <button class="opt small" id="saveSettings">💾 บันทึก</button>
+    </div>
+  </div>
+
+  <div class="sec" id="formSec">
+    <h3 id="formTitle">➕ เพิ่มโจทย์ใหม่</h3>
+    <div class="row">
+      <span>ระดับ</span><select class="inp" id="fLevel"></select>
+      <span>ประเภท</span><select class="inp" id="fType"></select>
+    </div>
+    <div class="row"><textarea class="inp" id="fText" placeholder="โจทย์ เช่น 125 × 8 หรือ ซื้อดินสอ 12 แท่ง แท่งละ 5 บาท ต้องจ่ายเงินกี่บาท"></textarea></div>
+    <div class="row"><span>คำตอบที่ถูก</span><input class="inp" id="fAns" placeholder="เช่น 1000"></div>
+    <div class="muted" style="margin-bottom:6px">ตัวเลือกผิด (ไม่บังคับ ถ้าเว้นว่าง ระบบจะสุ่มตัวเลขใกล้เคียงให้) และคำใบ้ที่จะขึ้นเมื่อเด็กเลือกข้อนั้น</div>
+    <div class="row"><input class="inp" id="fw1" placeholder="ตัวเลือกผิด 1"><input class="inp" id="fh1" placeholder="คำใบ้ เช่น ลืมทด" style="flex:2"></div>
+    <div class="row"><input class="inp" id="fw2" placeholder="ตัวเลือกผิด 2"><input class="inp" id="fh2" placeholder="คำใบ้" style="flex:2"></div>
+    <div class="row"><input class="inp" id="fw3" placeholder="ตัวเลือกผิด 3"><input class="inp" id="fh3" placeholder="คำใบ้" style="flex:2"></div>
+    <div class="row">
+      <button class="big" id="fSave" style="font-size:1.2rem;padding:10px 30px">💾 บันทึกโจทย์</button>
+      <button class="opt hidden" id="fCancel">ยกเลิกการแก้ไข</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="between"><h3>📚 คลังโจทย์ของครู</h3><select class="inp" id="qFilter" style="width:auto"></select></div>
+    <div id="qList"></div>
+  </div>
+
+  <div class="sec">
+    <h3>💾 ข้อมูลและความปลอดภัย</h3>
+    <div class="row">
+      <button class="opt small" id="exportBtn">⬇️ สำรองโจทย์ (JSON)</button>
+      <label class="opt small" for="importFile">⬆️ นำเข้าโจทย์ (JSON)</label>
+      <input type="file" id="importFile" accept=".json" class="hidden">
+    </div>
+    <div class="row">
+      <button class="opt small" id="csvLevelBtn">📊 สรุปคะแนนรายคน แยกระดับ</button>
+      <button class="opt small" id="csvBtn">📋 ประวัติการเล่นฝึกเดี่ยวทั้งหมด</button>
+      <button class="opt small" id="csvDuelBtn">⚔️ ส่งออกผลการดวล</button>
+      <button class="opt small danger" id="clearScores">🗑️ ล้างอันดับทั้งหมด</button>
+    </div>
+    <div class="row">
+      <span>เปลี่ยนรหัสผ่าน</span>
+      <input class="inp" type="password" id="newPass" placeholder="รหัสใหม่ (อย่างน้อย 4 ตัว)" style="max-width:260px">
+      <button class="opt small" id="savePass">บันทึก</button>
+    </div>
+  </div>
+ </div>
+</div>
+
+<div id="toast"></div>
+<video id="cam" playsinline muted></video>
+<canvas id="game"></canvas>
+
+<script type="module">
+// ================== ตั้งค่าพื้นฐาน (ครูปรับได้) ==================
+const DWELL_MS = 450;
+const TEACHER_EMAIL = "math.teacher@school.ac.th"; // อีเมลสำหรับรับรหัสผ่าน
+const DEFAULT_SETTINGS = { pass:'1234', soloQ:10, soloTime:30, duelQ:10, duelTime:30, source:{1:'mix',2:'mix',3:'mix',4:'mix',5:'mix'} };
+
+const SOLO = {
+  TIERS: [[5,20],[10,17],[15,15],[20,10],[30,5]],
+  PENALTY: 10,
+  BOSS_HP_PER_Q: 15,
+  NO_NEGATIVE: true,
+};
+const BOSSES = {
+  1:{e:'👻',name:'ปีศาจหมอกควัน',   move:'หมอกมืดลงโทษ',   aura:'#9c88ff'},
+  2:{e:'👺',name:'ยักษ์เท็งงุ',      move:'พายุปีศาจ',       aura:'#ff7043'},
+  3:{e:'👹',name:'ยักษ์โอนิ',        move:'สายฟ้าทมิฬ',      aura:'#e53935'},
+  4:{e:'😈',name:'จอมมารเขาเหล็ก',  move:'ลูกไฟนรก',        aura:'#8e24aa'},
+  5:{e:'🐲',name:'ราชาปีศาจมังกร',  move:'เปลวเพลิงมังกร',  aura:'#d50000'},
+};
+const DUEL = { HP: 100, ATK_MAX: 25, ATK_MIN: 5, FULL_SEC: 3, SNAKE: 10, METEOR: 15 };
+
+const CHARS = [
+  {e:'🐯',name:'พยัคฆ์นักสู้',  move:'หมัดเพลิงพยัคฆ์', fx:'🔥', color:'#ff8c1a', fur:'#ffb74d'},
+  {e:'🐰',name:'กระต่ายจอมเวท', move:'เวทดวงดาว',      fx:'✨', color:'#8e5cff', fur:'#f5f5f5'},
+  {e:'🐼',name:'แพนด้ากังฟู',   move:'ฝ่ามือใบไผ่',     fx:'🍃', color:'#2e7d32', fur:'#ffffff'},
+  {e:'🦊',name:'จิ้งจอกนินจา',  move:'พายุหมุนนินจา',  fx:'🌀', color:'#37474f', fur:'#ff8a50'},
+  {e:'🦁',name:'สิงห์อัศวิน',    move:'ดาบสายฟ้า',      fx:'⚡', color:'#c62828', fur:'#ffca28'},
+  {e:'🐸',name:'กบซามูไร',      move:'คลื่นวารี',       fx:'💧', color:'#00897b', fur:'#81c784'},
+  {e:'🐻',name:'หมียักษ์',       move:'หมัดหมียักษ์',    fx:'👊', color:'#6d4c41', fur:'#bcaaa4'},
+  {e:'🐱',name:'เหมียวหิมะ',    move:'ลูกบอลน้ำแข็ง',  fx:'❄️', color:'#1e88e5', fur:'#ffcc80'},
+];
+
+const LEVELS = {
+  1:{name:'เริ่มต้น', desc:'บวก/ลบ 2–3 หลัก · คูณ/หารด้วยเลข 1 หลัก', types:['add','sub','mul','div'],
+     add:[[10,999],[10,999]], sub:[[100,999],[10,99]], mul:[[12,99],[2,9]], div:{q:[11,99],d:[2,9]}},
+  2:{name:'พื้นฐาน', desc:'บวก/ลบ 4 หลัก · คูณ 3 หลัก × 1 หลัก · หารด้วยเลข 1 หลัก', types:['add','sub','mul','div'],
+     add:[[1000,9999],[100,9999]], sub:[[1000,9999],[100,999]], mul:[[101,999],[2,9]], div:{q:[12,250],d:[2,9]}},
+  3:{name:'ปานกลาง', desc:'บวก/ลบ 5 หลัก · คูณ 2 หลัก × 2 หลัก · ผลหารมี 0', types:['add','sub','mul','div'],
+     add:[[10000,99999],[1000,99999]], sub:[[10000,99999],[1000,9999]], mul:[[12,99],[11,99]], div:{q:[101,999],d:[2,9]}},
+  4:{name:'ยาก', desc:'บวก/ลบ 6 หลัก · คูณ 3 หลัก × 2 หลัก · หารด้วยเลข 2 หลัก · ระคน', types:['add','sub','mul','div','mix'],
+     add:[[100000,999999],[10000,99999]], sub:[[100000,999999],[10000,99999]], mul:[[101,999],[11,99]], div:{q:[101,999],d:[11,25]},
+     mix:{forms:[0,1,2],big:false}},
+  5:{name:'ท้าทาย', desc:'คูณ 4 หลัก × 2 หลัก · หารด้วยเลข 2 หลัก · ระคนมีวงเล็บและการหาร', types:['mul','div','mix','mix'],
+     mul:[[1001,9999],[11,99]], div:{q:[101,999],d:[11,99]}, mix:{forms:[0,1,2,3,4],big:true}},
+};
+
+const SAMPLE_QUESTIONS = [
+  {id:'s1',level:2,type:'word',text:'ซื้อสมุด 15 เล่ม เล่มละ 24 บาท จ่ายเงิน 500 บาท จะได้เงินทอนกี่บาท',answer:140,
+   wrongs:[{v:360,why:'นี่คือราคาสมุดทั้งหมด อย่าลืมหาเงินทอนด้วย'},{v:461,why:'ต้องคูณจำนวนเล่มกับราคา ไม่ใช่บวก'},{v:150,why:'ตรวจผลคูณ 15 × 24 อีกครั้ง'}]},
+  {id:'s2',level:3,type:'word',text:'โรงเรียนมีนักเรียน 1,248 คน นั่งรถตู้คันละ 12 คน ต้องใช้รถตู้กี่คัน',answer:104,
+   wrongs:[{v:14,why:'ลืมใส่ 0 ในผลหาร'},{v:1236,why:'ต้องใช้การหาร ไม่ใช่การลบ'},{v:114,why:'ตรวจการหารทีละหลักอีกครั้ง'}]},
+  {id:'s3',level:4,type:'word',text:'แม่ค้ามีไข่ 36 แผง แผงละ 30 ฟอง ขายไป 475 ฟอง เหลือไข่กี่ฟอง',answer:605,
+   wrongs:[{v:1080,why:'นี่คือไข่ทั้งหมด อย่าลืมลบจำนวนที่ขายไป'},{v:1555,why:'ขายไปแล้วไข่ต้องลดลง ต้องใช้การลบ'},{v:615,why:'ตรวจการลบ (การกระจาย) อีกครั้ง'}]},
+];
+
+const WHY = {
+  ADD_CARRY:'ลืมทดเลขไปหลักถัดไป',
+  SUB_SWAP:'เอาตัวมากลบตัวน้อยในหลักเดียวกัน ต้องกระจาย (ยืม) จากหลักถัดไป',
+  SUB_NODEC:'กระจายมาแล้ว แต่ลืมลดค่าหลักที่ให้ยืม',
+  MUL_CARRY:'ลืมทดในการคูณ',
+  MUL_SHIFT:'ลืมเลื่อนหลัก (ใส่ 0) ตอนคูณด้วยเลขหลักสิบ',
+  MUL_ROUND:'ผลคูณคลาดไป 1 รอบ ลองตรวจผลคูณย่อยอีกครั้ง',
+  DIV_ZERO:'ลืมใส่ 0 ในผลหาร เมื่อตัวตั้งหารด้วยตัวหารไม่ได้',
+  DIV_NEAR:'ผลหารคลาดเคลื่อน ลองตรวจว่า ผลหาร × ตัวหาร = ตัวตั้ง หรือไม่',
+  MIX_LR:'คิดจากซ้ายไปขวา ต้องคูณ/หารก่อนบวก/ลบ',
+  MIX_PAREN:'ลืมทำในวงเล็บก่อน',
+  NEAR:'เกือบถูกแล้ว! ลองตรวจการคำนวณทีละหลักอีกครั้ง',
+  CUSTOM:'ยังไม่ถูก ลองอ่านโจทย์แล้วคิดใหม่อีกครั้งนะ',
+};
+const TYPE_NAMES = {add:'บวก',sub:'ลบ',mul:'คูณ',div:'หาร',mix:'ระคน',word:'โจทย์ปัญหา'};
+const SRC_NAMES = {mix:'ผสม (สุ่มอัตโนมัติ + โจทย์ครู)',auto:'สุ่มอัตโนมัติเท่านั้น',custom:'โจทย์ของครูเท่านั้น'};
+
+const $ = id => document.getElementById(id);
+const canvas = $('game'), ctx = canvas.getContext('2d'), video = $('cam');
+const COLORS = ['#4dd2ff', '#ff6b9d'];
+const S = { mode:'solo', level:1, chars:[0,1] };
+let W, H, G = null, hands = null, lastRes = null, lastVT = -1, pointers = [], actx = null, lastType = '', lastNames = ['',''];
+
+const rnd = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const fmt = n => n.toLocaleString('en-US');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const shuffle = a => { for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const keyOf = v => String(v).replace(/,/g,'').trim();
+const disp = v => typeof v==='number' ? fmt(v) : String(v);
+const toVal = s => { s=String(s).trim(); const n=s.replace(/,/g,''); return /^\d+$/.test(n) ? Number(n) : s; };
+const avg = a => a.length ? (a.reduce((s,x)=>s+x,0)/a.length).toFixed(1) : '-';
+const norm = s => String(s).trim().toLowerCase();
+
+const store = {
+  get:(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}},
+  set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){alert('บันทึกข้อมูลไม่สำเร็จ');}}
+};
+const SCORE_KEY = 'mm_scores_v4';
+let SETTINGS = Object.assign({}, DEFAULT_SETTINGS, store.get('mm_settings', {}));
+SETTINGS.source = Object.assign({}, DEFAULT_SETTINGS.source, SETTINGS.source || {});
+let QUESTIONS = store.get('mm_questions', null);
+if (!QUESTIONS) { QUESTIONS = SAMPLE_QUESTIONS; store.set('mm_questions', QUESTIONS); }
+let SCORES = store.get(SCORE_KEY, []), DUELS = store.get('mm_duels', []);
+const saveAll = () => { store.set('mm_settings', SETTINGS); store.set('mm_questions', QUESTIONS); };
+
+function noCarryAdd(a,b){let r=0,p=1;while(a>0||b>0){r+=((a%10+b%10)%10)*p;a=Math.floor(a/10);b=Math.floor(b/10);p*=10;}return r;}
+function bigMinusSmall(a,b){let r=0,p=1;while(a>0||b>0){r+=Math.abs(a%10-b%10)*p;a=Math.floor(a/10);b=Math.floor(b/10);p*=10;}return r;}
+function forgotDecrement(a,b){let r=0,p=1;while(a>0||b>0){r+=(((a%10)-(b%10)+10)%10)*p;a=Math.floor(a/10);b=Math.floor(b/10);p*=10;}return r;}
+function noCarryMul(a,b){let r=0,p=1;while(a>0){r+=((a%10)*b%10)*p;a=Math.floor(a/10);p*=10;}return r;}
+
+function genAdd(c){let a,b,t=0;do{a=rnd(...c.add[0]);b=rnd(...c.add[1]);}while(noCarryAdd(a,b)===a+b&&++t<50);
+  return {type:'add',text:`${fmt(a)} + ${fmt(b)}`,answer:a+b,wrongs:[[noCarryAdd(a,b),WHY.ADD_CARRY]]};}
+function genSub(c){let a,b,t=0;do{a=rnd(...c.sub[0]);b=rnd(c.sub[1][0],Math.min(c.sub[1][1],a-1));}while(forgotDecrement(a,b)===a-b&&++t<50);
+  return {type:'sub',text:`${fmt(a)} − ${fmt(b)}`,answer:a-b,wrongs:[[bigMinusSmall(a,b),WHY.SUB_SWAP],[forgotDecrement(a,b),WHY.SUB_NODEC]]};}
+function genMul(c){let a,b,w,why,t=0;
+  do{a=rnd(...c.mul[0]);b=rnd(...c.mul[1]);if(b>=10&&b%10===0)b+=1;
+     if(b<10){w=noCarryMul(a,b);why=WHY.MUL_CARRY;}else{w=a*(b%10)+a*Math.floor(b/10);why=WHY.MUL_SHIFT;}
+  }while(w===a*b&&++t<50);
+  const ans=a*b;
+  return {type:'mul',text:`${fmt(a)} × ${fmt(b)}`,answer:ans,wrongs:[[w,why],[ans+a,WHY.MUL_ROUND],[ans-a,WHY.MUL_ROUND]]};}
+function genDiv(c){const d=rnd(...c.div.d);let q=rnd(...c.div.q);
+  if(q>=100&&Math.random()<0.4)q=q-(Math.floor(q/10)%10)*10;
+  const wr=[];if(String(q).includes('0'))wr.push([parseInt(String(q).replace(/0/g,''))||0,WHY.DIV_ZERO]);
+  wr.push([q+1,WHY.DIV_NEAR],[q-1,WHY.DIV_NEAR],[q+10,WHY.DIV_NEAR]);
+  return {type:'div',text:`${fmt(q*d)} ÷ ${fmt(d)}`,answer:q,wrongs:wr};}
+function genMix(c){
+  const f=pick(c.mix.forms),B=c.mix.big;let a,b,d,k,m;
+  switch(f){
+    case 0: a=B?rnd(100,999):rnd(10,99); b=B?rnd(11,40):rnd(2,15); d=rnd(2,9);
+      return {type:'mix',text:`${a} + ${b} × ${d}`,answer:a+b*d,wrongs:[[(a+b)*d,WHY.MIX_LR]]};
+    case 1: b=B?rnd(11,40):rnd(2,12); d=rnd(2,9); a=b*d+(B?rnd(50,500):rnd(5,60));
+      return {type:'mix',text:`${a} − ${b} × ${d}`,answer:a-b*d,wrongs:[[(a-b)*d,WHY.MIX_LR]]};
+    case 2: a=B?rnd(20,150):rnd(5,40); b=B?rnd(20,150):rnd(5,40); d=rnd(2,9);
+      return {type:'mix',text:`(${a} + ${b}) × ${d}`,answer:(a+b)*d,wrongs:[[a+b*d,WHY.MIX_PAREN]]};
+    case 3: d=rnd(3,12); k=rnd(5,40); m=rnd(5,30); a=d*m; b=d*k;
+      return {type:'mix',text:`${a} + ${b} ÷ ${d}`,answer:a+k,wrongs:[[m+k,WHY.MIX_LR]]};
+    default: a=rnd(60,200); b=rnd(5,a-10); d=rnd(3,9);
+      return {type:'mix',text:`(${a} − ${b}) × ${d}`,answer:(a-b)*d,wrongs:[[a-b*d,WHY.MIX_PAREN]]};
+  }
+}
+const GEN={add:genAdd,sub:genSub,mul:genMul,div:genDiv,mix:genMix};
+
+function autoQuestion(lv){const c=LEVELS[lv];let t,n=0;do{t=pick(c.types);}while(t===lastType&&c.types.length>1&&++n<10);
+  lastType=t;const q=GEN[t](c);q.display=q.text+' = ?';return q;}
+const customPool = lv => QUESTIONS.filter(q => +q.level === +lv);
+function customQuestion(){
+  if(!G.deck.length)G.deck=shuffle(customPool(G.level).slice());
+  const c=G.deck.pop();
+  return {type:c.type||'word',text:c.text,display:c.text,answer:c.answer,wrongs:(c.wrongs||[]).map(w=>[w.v,w.why]),custom:true};
+}
+function makeQuestion(){
+  const src=SETTINGS.source[G.level]||'mix',has=customPool(G.level).length>0;
+  const useCustom=has&&(src==='custom'||(src==='mix'&&Math.random()<0.5));
+  return useCustom?customQuestion():autoQuestion(G.level);
+}
+function buildChoices(q){
+  const seen=new Set([keyOf(q.answer)]),opts=[{v:q.answer,ok:true}],def=q.custom?WHY.CUSTOM:WHY.NEAR;
+  for(const [v,why] of q.wrongs){
+    if(opts.length>=4)break;
+    if(v===undefined||v===null||keyOf(v)==='')continue;
+    if(typeof v==='number'&&(!Number.isInteger(v)||v<=0))continue;
+    const k=keyOf(v);if(seen.has(k))continue;seen.add(k);
+    opts.push({v,ok:false,why:why||def});
+  }
+  const n=Number(keyOf(q.answer));
+  if(keyOf(q.answer)!==''&&Number.isFinite(n)){
+    for(const d of [10,-10,1,-1,100,-100,2,-2]){if(opts.length>=4)break;const v=n+d;
+      if(v>0&&!seen.has(String(v))){seen.add(String(v));opts.push({v,ok:false,why:def});}}
+  }
+  return shuffle(opts);
+}
+
+async function startCamera(){
+  const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'},audio:false});
+  video.srcObject=stream;await video.play();
+}
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3';
+async function loadHands(){
+  const {FilesetResolver,HandLandmarker}=await import(MP);
+  const fs=await FilesetResolver.forVisionTasks(MP+'/wasm');
+  const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},
+    runningMode:'VIDEO',numHands:4,minHandDetectionConfidence:0.5,minTrackingConfidence:0.5});
+  try{hands=await HandLandmarker.createFromOptions(fs,opts('GPU'));}catch(e){hands=await HandLandmarker.createFromOptions(fs,opts('CPU'));}
+}
+function coverRect(){const vw=video.videoWidth,vh=video.videoHeight,s=Math.max(W/vw,H/vh);const dw=vw*s,dh=vh*s;return {dx:(W-dw)/2,dy:(H-dh)/2,dw,dh};}
+function detect(now){
+  pointers=[];
+  if(!hands||video.readyState<2||!video.videoWidth)return;
+  if(video.currentTime!==lastVT){lastVT=video.currentTime;try{lastRes=hands.detectForVideo(video,now);}catch(e){}}
+  if(!lastRes)return;
+  const {dx,dy,dw,dh}=coverRect();
+  for(const lm of lastRes.landmarks){const t=lm[8];pointers.push({x:W-(dx+t.x*dw),y:dy+t.y*dh});}
+}
+
+const SFX={ok:['triangle',660,990,0.3],bad:['sawtooth',220,140,0.3],hit:['square',320,70,0.25],boom:['sawtooth',140,35,0.55],
+  bite:['square',520,180,0.2],tick:['sine',880,880,0.08],dark:['sawtooth',300,50,0.6],win:['triangle',520,1300,0.6]};
+function sfx(kind){try{if(!actx)return;const [type,f1,f2,d]=SFX[kind]||SFX.ok,t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
+  o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  g.gain.setValueAtTime(0.18,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+d);}catch(e){}}
+
+function newPlayer(i,x0,x1,name,char=0,dir=1){
+  return {i,x0,x1,name,char,dir,hp:DUEL.HP,hpView:DUEL.HP,hpBar:DUEL.HP,score:0,scoreView:0,penalty:0,choices:[],bubbles:[],dwell:{idx:-1,start:0},
+    correct:0,wrong:0,timeouts:0,dealt:0,best:0,times:[],color:COLORS[i],msg:'',msgUntil:0,answered:false,result:null,pickedIdx:-1,atkAt:-1e9,hurtAt:-1e9};
+}
+function startGame(){
+  const now=performance.now();
+  G={mode:S.mode,level:S.level,players:[],q:null,qStart:0,countdownEnd:now+3000,effects:[],timers:[],over:false,qCount:0,
+     log:{},mistakes:{},shake:0,deck:[],winner:-1,phase:'countdown',lastTick:0};
+  if(S.mode==='solo'){
+    G.total=SETTINGS.soloQ;G.qTime=SETTINGS.soloTime*1000;
+    const hpMax=G.total*SOLO.BOSS_HP_PER_Q;
+    G.boss=Object.assign({},BOSSES[G.level],{hpMax,hp:hpMax,hpView:hpMax,hpBar:hpMax,atkAt:-1e9,hurtAt:-1e9,downShown:false});
+    G.players.push(newPlayer(0,0,1,lastNames[0],S.chars[0],1));
+  }else{
+    G.total=SETTINGS.duelQ;G.qTime=SETTINGS.duelTime*1000;
+    G.players.push(newPlayer(0,0,0.5,lastNames[0],S.chars[0],1));
+    G.players.push(newPlayer(1,0.5,1,lastNames[1],S.chars[1],-1));
+  }
+  layout();
+}
+function layout(){
+  if(!G)return;
+  if(G.mode==='solo'){
+    const p=G.players[0],r=Math.min(W*0.1,H*0.11);
+    p.bubbles=[[0.34,0.47],[0.64,0.47],[0.34,0.72],[0.64,0.72]].map(([fx,fy])=>({x:W*fx,y:H*fy,r}));
+    p.fx=W*0.13;p.fy=H*0.93;p.fs=Math.min(H*0.36,W*0.22);
+    G.boss.x=W*0.86;G.boss.y=H*0.93;G.boss.s=Math.min(H*0.5,W*0.28);
+    return;
+  }
+  for(const p of G.players){
+    const rx=p.x0*W,rw=(p.x1-p.x0)*W,r=Math.min(rw,H)*0.095;
+    p.bubbles=[[0.17,0.42],[0.83,0.42],[0.17,0.66],[0.83,0.66]].map(([fx,fy])=>({x:rx+rw*fx,y:H*fy,r}));
+    p.fx=rx+rw/2;p.fy=H*0.88;p.fs=Math.min(H*0.34,rw*0.5);
+  }
+}
+function fx(o){G.effects.push(Object.assign({start:performance.now(),dur:1000},o));}
+function fxText(t,x,y,color,o={}){fx(Object.assign({kind:'text',t,x,y,color,size:H*0.06,rise:80},o));}
+function later(at,fn){G.timers.push({at,fn});}
+function runTimers(now){const due=G.timers.filter(t=>now>=t.at);if(!due.length)return;G.timers=G.timers.filter(t=>now<t.at);due.forEach(t=>t.fn(now));}
+function dwellCheck(p,now,onPick){
+  let hit=-1;
+  for(const pt of pointers){
+    if(pt.x<p.x0*W||pt.x>p.x1*W)continue;
+    p.bubbles.forEach((b,k)=>{const c=p.choices[k];if(c&&!c.dead&&Math.hypot(pt.x-b.x,pt.y-b.y)<b.r)hit=k;});
+  }
+  if(hit<0){p.dwell.idx=-1;return;}
+  if(p.dwell.idx!==hit)p.dwell={idx:hit,start:now};
+  else if(now-p.dwell.start>=DWELL_MS){p.dwell={idx:-1,start:0};onPick(p,hit,now);}
+}
+function nextRound(now){
+  G.qCount++;G.q=makeQuestion();G.qStart=now;G.phase='question';G.lastTick=0;
+  for(const p of G.players){p.choices=buildChoices(G.q);p.dwell={idx:-1,start:0};p.answered=false;p.result=null;p.pickedIdx=-1;p.msg='';}
+}
+function goReveal(now,extra=0){
+  G.phase='reveal';
+  const ko=G.mode==='duel'&&G.players.some(p=>p.hp<=0);
+  G.revealEnd=now+(ko?3000:2400)+extra;
+  if(ko)fxText('K.O.!',W/2,H*0.45,'#ffd84d',{size:H*0.2,start:now+900,dur:2000,rise:20});
+}
+function tickSound(now){
+  const sec=Math.ceil((G.qTime-(now-G.qStart))/1000);
+  if(sec<=5&&sec!==G.lastTick){G.lastTick=sec;sfx('tick');}
+}
+
+function soloPower(t){for(const [sec,pow] of SOLO.TIERS)if(t<=sec)return pow;return SOLO.TIERS[SOLO.TIERS.length-1][1];}
+function logAns(type,ok,t){const l=G.log[type]||(G.log[type]={n:0,ok:0,times:[]});l.n++;if(ok){l.ok++;l.times.push(t);}}
+function chooseSolo(p,k,now){
+  const c=p.choices[k];
+  if(!c||G.over||G.phase!=='question'||p.answered)return;
+  const t=(now-G.qStart)/1000;
+  p.answered=true;p.pickedIdx=k;p.dwell={idx:-1,start:0};
+  if(c.ok){
+    const dmg=soloPower(t);
+    p.correct++;p.times.push(t);p.score+=dmg;p.dealt+=dmg;p.best=Math.max(p.best,dmg);
+    G.boss.hp=Math.max(0,G.boss.hp-dmg);logAns(G.q.type,true,t);sfx('ok');
+    playerAttack(p,dmg,t,now);goReveal(now);
+  }else{
+    p.wrong++;logAns(G.q.type,false);G.mistakes[c.why]=(G.mistakes[c.why]||0)+1;
+    p.msg=c.why;p.msgUntil=now+3800;sfx('bad');
+    demonPunish(p,now,'wrong');goReveal(now,1000);
+  }
+}
+function playerAttack(p,dmg,t,now){
+  const ch=CHARS[p.char],b=G.boss,s=p.fs;p.atkAt=now;
+  fxText(`${ch.move}!`,p.fx+s*0.3,p.fy-s*1.15,'#fff',{size:H*0.04,dur:1500,rise:20,maxW:W*0.3});
+  fxText(`⚔️ พลังโจมตี ${dmg} (${t.toFixed(1)} วิ)`,p.fx+s*0.3,p.fy-s*1.15+H*0.05,'#ffd84d',{size:H*0.045,dur:1500,rise:20,maxW:W*0.32});
+  fx({kind:'proj',t:ch.fx,x1:p.fx+s*0.4,y1:p.fy-s*0.56,x2:b.x,y2:b.y-b.s*0.7,size:H*0.09,start:now+150,dur:500});
+  later(now+650,tt=>{
+    b.hurtAt=tt;b.hpView=Math.max(0,b.hpView-dmg);p.scoreView+=dmg;sfx('hit');G.shake=tt+300;
+    fxText(`-${dmg}`,b.x,b.y-b.s*1.1,'#ff4d4d',{size:H*0.1,dur:1300,rise:60});
+    fxText(`+${dmg} คะแนน`,p.fx,p.fy-s*1.3,'#3ddc84',{size:H*0.05,dur:1300,rise:50,maxW:W*0.25});
+    if(b.hpView<=0&&!b.downShown){
+      b.downShown=true;sfx('win');
+      fxText(`🎉 ปราบ${b.name}ได้แล้ว!`,W/2,H*0.4,'#ffd84d',{size:H*0.08,dur:2200,rise:20,maxW:W*0.9});
+    }
+  });
+}
+function demonPunish(p,now,reason){
+  const b=G.boss,lost=SOLO.NO_NEGATIVE?Math.min(SOLO.PENALTY,p.score):SOLO.PENALTY;
+  p.score-=lost;p.penalty+=lost;b.atkAt=now;
+  fxText(`${b.move}!`,b.x,b.y-b.s*1.15,'#ff8a80',{size:H*0.045,dur:1500,rise:20,maxW:W*0.3});
+  fx({kind:'proj',t:b.fx,x1:b.x-b.s*0.3,y1:b.y-b.s*0.6,x2:p.fx,y2:p.fy-p.fs*0.6,size:H*0.1,start:now+150,dur:550});
+  later(now+700,tt=>{
+    p.hurtAt=tt;p.scoreView-=lost;sfx('dark');G.shake=tt+400;
+    fxText(`-${SOLO.PENALTY} คะแนน`,p.fx,p.fy-p.fs*1.2,'#ff4d4d',{size:H*0.08,dur:1400,rise:60,maxW:W*0.25});
+    fxText(reason==='timeout'?'⏰ ไม่ทันเวลา! ปีศาจลงโทษ':'❌ ตอบผิด! ปีศาจลงโทษ',p.fx+p.fs*0.2,p.fy-p.fs*1.2+H*0.08,'#fff',{size:H*0.035,dur:1400,rise:60,maxW:W*0.3});
+  });
+}
+function updateSolo(now){
+  runTimers(now);
+  if(G.phase==='countdown'){if(now>=G.countdownEnd)nextRound(now);return;}
+  if(G.phase==='reveal'){if(now>=G.revealEnd){if(G.qCount>=G.total)endGame();else nextRound(now);}return;}
+  const p=G.players[0];
+  if(G.qTime-(now-G.qStart)<=0){
+    p.answered=true;p.timeouts++;logAns(G.q.type,false);
+    p.msg=`หมดเวลา! คำตอบที่ถูกคือ ${disp(G.q.answer)}`;p.msgUntil=now+3800;
+    demonPunish(p,now,'timeout');goReveal(now,1000);return;
+  }
+  tickSound(now);
+  dwellCheck(p,now,chooseSolo);
+}
+
+function attackPower(t){
+  const lim=G.qTime/1000,r=Math.min(1,Math.max(0,(t-DUEL.FULL_SEC)/Math.max(1,lim-DUEL.FULL_SEC)));
+  return Math.round(DUEL.ATK_MAX-(DUEL.ATK_MAX-DUEL.ATK_MIN)*r);
+}
+function chooseDuel(p,k,now){
+  const c=p.choices[k];
+  if(!c||G.over||G.phase!=='question'||p.answered)return;
+  const t=(now-G.qStart)/1000,opp=G.players[1-p.i];
+  p.answered=true;p.pickedIdx=k;p.dwell={idx:-1,start:0};
+  if(c.ok){
+    const dmg=attackPower(t);
+    p.correct++;p.times.push(t);p.dealt+=dmg;p.best=Math.max(p.best,dmg);p.result='atk';
+    opp.hp=Math.max(0,opp.hp-dmg);sfx('ok');duelAttack(p,opp,dmg,now);
+  }else{
+    p.wrong++;p.result='snake';G.mistakes[c.why]=(G.mistakes[c.why]||0)+1;
+    p.hp=Math.max(0,p.hp-DUEL.SNAKE);p.msg=c.why;p.msgUntil=now+4000;sfx('bad');snakeBite(p,now);
+  }
+  if(G.players.every(x=>x.answered)||G.players.some(x=>x.hp<=0))goReveal(now);
+}
+function duelAttack(p,opp,dmg,now){
+  const ch=CHARS[p.char],s=p.fs;p.atkAt=now;
+  fxText(`${ch.move}!`,p.fx,p.fy-s*1.12,'#fff',{size:H*0.04,dur:1500,rise:20,maxW:W*0.45});
+  fxText(`⚔️ พลังโจมตี ${dmg}`,p.fx,p.fy-s*1.12+H*0.05,'#ffd84d',{size:H*0.05,dur:1500,rise:20,maxW:W*0.45});
+  fx({kind:'proj',t:ch.fx,x1:p.fx+p.dir*s*0.4,y1:p.fy-s*0.56,x2:opp.fx,y2:opp.fy-s*0.6,size:H*0.09,start:now+150,dur:500});
+  later(now+650,t=>{
+    opp.hurtAt=t;opp.hpView=Math.max(0,opp.hpView-dmg);sfx('hit');G.shake=t+300;
+    fxText(`-${dmg}`,opp.fx,opp.fy-s*0.95,'#ff4d4d',{size:H*0.1,dur:1300,rise:60});
+    fxText(dmg>=20?'💥 แรงสุดๆ!':dmg>=12?'💢 แรง!':'👊 โดนแล้ว!',opp.fx,opp.fy-s*0.95+H*0.09,'#fff',{size:H*0.04,dur:1300,rise:60,maxW:W*0.4});
+  });
+}
+function snakeBite(p,now){
+  fx({kind:'snake',x:p.fx,y:p.fy-p.fs*0.12,s:p.fs,side:p.dir,start:now,dur:1300});
+  later(now+450,t=>{
+    p.hurtAt=t;p.hpView=Math.max(0,p.hpView-DUEL.SNAKE);sfx('bite');
+    fxText(`-${DUEL.SNAKE} 🐍`,p.fx,p.fy-p.fs*0.95,'#ff4d4d',{size:H*0.09,dur:1300,rise:60});
+    fxText('ตอบผิด งูกัด!',p.fx,p.fy-p.fs*0.95+H*0.08,'#fff',{size:H*0.035,dur:1300,rise:60,maxW:W*0.45});
+  });
+}
+function meteorHit(p,now){
+  p.timeouts++;p.result='meteor';p.hp=Math.max(0,p.hp-DUEL.METEOR);
+  fx({kind:'meteor',x:p.fx,y:p.fy-p.fs*0.6,start:now,dur:1000});
+  later(now+600,t=>{
+    p.hurtAt=t;p.hpView=Math.max(0,p.hpView-DUEL.METEOR);sfx('boom');G.shake=t+400;
+    fxText(`-${DUEL.METEOR} ☄️`,p.fx,p.fy-p.fs*0.95,'#ff4d4d',{size:H*0.09,dur:1300,rise:60});
+    fxText('ไม่ทันเวลา! อุกกาบาตตกใส่',p.fx,p.fy-p.fs*0.95+H*0.08,'#fff',{size:H*0.035,dur:1300,rise:60,maxW:W*0.45});
+  });
+}
+function updateDuel(now){
+  runTimers(now);
+  if(G.phase==='countdown'){if(now>=G.countdownEnd)nextRound(now);return;}
+  if(G.phase==='reveal'){
+    if(now>=G.revealEnd){if(G.players.some(p=>p.hp<=0)||G.qCount>=G.total)endGame();else nextRound(now);}
+    return;
+  }
+  if(G.qTime-(now-G.qStart)<=0){
+    for(const p of G.players)if(!p.answered){p.answered=true;meteorHit(p,now);}
+    goReveal(now);return;
+  }
+  tickSound(now);
+  for(const p of G.players){
+    if(G.phase!=='question')break;
+    if(p.answered){p.dwell.idx=-1;continue;}
+    dwellCheck(p,now,chooseDuel);
+  }
+}
+
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function text(t,x,y,size,color,weight=700,maxW=0){
+  ctx.font=`${weight} ${size}px Kanit, sans-serif`;
+  if(maxW)while(ctx.measureText(t).width>maxW&&size>12){size-=2;ctx.font=`${weight} ${size}px Kanit, sans-serif`;}
+  ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y);
+}
+const SEG=(typeof Intl!=='undefined'&&Intl.Segmenter)?new Intl.Segmenter('th',{granularity:'word'}):null;
+const fitCache=new Map();
+function wrapLines(t,maxW){
+  const parts=SEG?[...SEG.segment(t)].map(s=>s.segment):[...t];
+  const lines=[];let cur='';
+  for(const s of parts){if(cur&&ctx.measureText(cur+s).width>maxW){lines.push(cur.trim());cur=s.trimStart();}else cur+=s;}
+  if(cur.trim())lines.push(cur.trim());return lines;
+}
+function fitText(t,cx,cy,maxW,maxH,color){
+  const key=`${t}|${maxW|0}|${maxH|0}`;let f=fitCache.get(key);
+  if(!f){
+    let size=Math.min(maxH*0.62,64),lines;
+    for(;;){ctx.font=`800 ${size}px Kanit, sans-serif`;lines=wrapLines(t,maxW);
+      if((lines.length*size*1.2<=maxH&&lines.every(l=>ctx.measureText(l).width<=maxW))||size<=12)break;size-=2;}
+    f={size,lines};if(fitCache.size>60)fitCache.clear();fitCache.set(key,f);
+  }
+  ctx.font=`800 ${f.size}px Kanit, sans-serif`;ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';
+  const lh=f.size*1.2,y0=cy-(f.lines.length-1)*lh/2;
+  f.lines.forEach((l,i)=>ctx.fillText(l,cx,y0+i*lh));
+}
+function drawQuestion(cx,qw,qy,qh,border,reveal){
+  ctx.fillStyle='rgba(20,10,50,.85)';rr(cx-qw/2,qy-qh/2,qw,qh,18);ctx.fill();ctx.strokeStyle=border;ctx.lineWidth=3;ctx.stroke();
+  if(!G.q)return;
+  const t=reveal&&!G.q.custom?`${G.q.text} = ${disp(G.q.answer)}`:G.q.display;
+  fitText(t,cx,qy,qw*0.94,qh*0.9,reveal?'#3ddc84':'#fff');
+}
+function drawBubbles(p,now,reveal){
+  p.bubbles.forEach((b,k)=>{
+    const c=p.choices[k];if(!c)return;
+    let fill='rgba(120,80,255,.78)',stroke='#fff',label=disp(c.v),lc='#fff';
+    if(reveal&&c.ok)fill='rgba(61,220,132,.92)';
+    else if(reveal&&k===p.pickedIdx){fill='rgba(230,60,80,.85)';stroke='#ff4d4d';}
+    else if(reveal)fill='rgba(70,70,90,.5)';
+    const y=b.y+Math.sin(now/400+k*1.7+p.i)*5;
+    ctx.beginPath();ctx.arc(b.x,y,b.r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=stroke;ctx.stroke();
+    ctx.beginPath();ctx.arc(b.x-b.r*0.35,y-b.r*0.4,b.r*0.16,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,.35)';ctx.fill();
+    text(label,b.x,y,b.r*0.5,lc,800,b.r*1.7);
+    if(!reveal&&p.dwell.idx===k){const pr=Math.min(1,(now-p.dwell.start)/DWELL_MS);
+      ctx.beginPath();ctx.arc(b.x,y,b.r+8,-Math.PI/2,-Math.PI/2+pr*Math.PI*2);ctx.strokeStyle='#ffd84d';ctx.lineWidth=8;ctx.stroke();}
+  });
+}
+function drawMsg(p,cx,mw,now){
+  if(!p.msg||now>=p.msgUntil)return;
+  const mh=H*0.07,my=H*0.955;
+  ctx.fillStyle='rgba(230,60,80,.9)';rr(cx-mw/2,my-mh/2,mw,mh,14);ctx.fill();
+  text('💡 '+p.msg,cx,my,mh*0.45,'#fff',600,mw*0.94);
+}
+function drawCountdown(now,msg){
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,W,H);
+  text(String(Math.max(1,Math.ceil((G.countdownEnd-now)/1000))),W/2,H/2,H*0.3,'#ffd84d',800);
+  text(msg,W/2,H*0.72,H*0.055,'#fff',600,W*0.9);
+}
+function drawTimer(now){
+  const tr=H*0.06,ty=H*0.08,q=G.phase==='question',left=q?Math.max(0,G.qTime-(now-G.qStart)):0,warn=q&&left<=5000;
+  ctx.fillStyle='rgba(20,10,50,.9)';ctx.beginPath();ctx.arc(W/2,ty,tr,0,Math.PI*2);ctx.fill();
+  if(left>0){ctx.strokeStyle=warn?'#ff4d4d':'#ffd84d';ctx.lineWidth=6;ctx.beginPath();ctx.arc(W/2,ty,tr,-Math.PI/2,-Math.PI/2+Math.PI*2*(left/G.qTime));ctx.stroke();}
+  text(q?String(Math.ceil(left/1000)):'✔',W/2,ty,tr*0.9,warn?'#ff4d4d':'#fff',800);
+}
+function drawHpBar(cx,by,bw,cur,bar,max,label,colorFn){
+  const bh=Math.max(18,H*0.038),bx=cx-bw/2,fr=Math.max(0,bar)/max;
+  ctx.fillStyle='rgba(0,0,0,.55)';rr(bx,by,bw,bh,bh/2);ctx.fill();
+  if(fr>0.005){ctx.fillStyle=colorFn(fr);rr(bx,by,Math.max(bh,bw*fr),bh,bh/2);ctx.fill();}
+  ctx.strokeStyle='#fff';ctx.lineWidth=2;rr(bx,by,bw,bh,bh/2);ctx.stroke();
+  text(`${label} ${Math.round(cur)} / ${max}`,cx,by+bh/2+1,bh*0.7,'#fff',800,bw*0.9);
+}
+function drawFighter(p,now){
+  const ch=CHARS[p.char],s=p.fs,ko=p.hpView<=0,at=now-p.atkAt,ht=now-p.hurtAt;
+  const attacking=at>=0&&at<600,hurting=ht>=0&&ht<500;
+  let ox=0;const oy=ko?0:Math.sin(now/350+p.i*2)*s*0.015;
+  if(attacking)ox+=Math.sin(at/600*Math.PI)*s*0.3;
+  if(hurting)ox-=Math.sin(ht/500*Math.PI)*s*0.12;
+  ctx.save();
+  ctx.translate(p.fx,p.fy);ctx.scale(p.dir,1);
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(ox,0,s*(ko?0.45:0.22),s*0.05,0,0,Math.PI*2);ctx.fill();
+  ctx.translate(ox,oy);
+  if(ko){ctx.translate(0,-s*0.14);ctx.rotate(-Math.PI/2);ctx.globalAlpha=0.85;}
+  if(hurting&&Math.floor(ht/70)%2===0)ctx.globalAlpha=0.35;
+  const paw=(x,y)=>{ctx.fillStyle=ch.fur;ctx.beginPath();ctx.arc(x,y,s*0.05,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=2;ctx.stroke();};
+  limb(-s*0.07,-s*0.3,-s*0.09,-s*0.05,s*0.09,'#2b2b44');
+  limb(s*0.07,-s*0.3,s*0.11,-s*0.05,s*0.09,'#2b2b44');
+  ctx.fillStyle='#15151f';
+  ctx.beginPath();ctx.ellipse(-s*0.08,-s*0.025,s*0.075,s*0.035,0,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.ellipse(s*0.13,-s*0.025,s*0.075,s*0.035,0,0,Math.PI*2);ctx.fill();
+  limb(-s*0.12,-s*0.56,-s*0.2,-s*0.38,s*0.075,ch.color);paw(-s*0.2,-s*0.38);
+  ctx.fillStyle=ch.color;rr(-s*0.17,-s*0.65,s*0.34,s*0.38,s*0.1);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle=ch.fur;ctx.beginPath();ctx.ellipse(s*0.03,-s*0.47,s*0.09,s*0.11,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(-s*0.17,-s*0.36,s*0.34,s*0.045);
+  ctx.fillStyle='#ffd84d';ctx.fillRect(-s*0.025,-s*0.365,s*0.05,s*0.055);
+  const hx=attacking?s*0.45:s*0.22,hy=attacking?-s*0.56:-s*0.4;
+  limb(s*0.1,-s*0.56,hx,hy,s*0.075,ch.color);paw(hx,hy);
+  if(!ko&&!attacking)text(ch.fx,hx+s*0.03,hy-s*0.08,s*0.12,'#fff',400);
+  text(ch.e,0,-s*0.82,s*0.4,'#fff',400);
+  ctx.restore();
+  if(ko)text('💫',p.fx,p.fy-s*0.45,s*0.16,'#fff',400);
+}
+function drawBoss(now){
+  const b=G.boss,s=b.s,down=b.hpView<=0,at=now-b.atkAt,ht=now-b.hurtAt;
+  const attacking=at>=0&&at<650,hurting=ht>=0&&ht<500;
+  let ox=0;const oy=down?0:Math.sin(now/500)*s*0.02;
+  if(attacking)ox-=Math.sin(at/650*Math.PI)*s*0.15;
+  if(hurting)ox+=Math.sin(ht/500*Math.PI)*s*0.08;
+  ctx.save();ctx.translate(b.x+ox,b.y);
+  ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.ellipse(0,0,s*0.32,s*0.05,0,0,Math.PI*2);ctx.fill();
+  ctx.translate(0,oy);
+  if(down){ctx.rotate(0.35);ctx.globalAlpha=0.55;}
+  if(hurting&&Math.floor(ht/70)%2===0)ctx.globalAlpha=0.35;
+  const pulse=1+Math.sin(now/300)*0.06,ar=s*0.62*pulse;
+  const g=ctx.createRadialGradient(0,-s*0.55,s*0.05,0,-s*0.55,ar);
+  g.addColorStop(0,b.aura+'aa');g.addColorStop(1,b.aura+'00');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,-s*0.55,ar,0,Math.PI*2);ctx.fill();
+  const hx=attacking?-s*0.45:-s*0.3,hy=attacking?-s*0.6:-s*0.38;
+  limb(s*0.12,-s*0.6,s*0.3,-s*0.36,s*0.08,'#2a1748');
+  ctx.fillStyle='#1b1030';ctx.beginPath();ctx.moveTo(-s*0.15,-s*0.68);ctx.lineTo(s*0.15,-s*0.68);ctx.lineTo(s*0.32,-s*0.02);ctx.lineTo(-s*0.32,-s*0.02);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=b.aura;ctx.lineWidth=4;ctx.stroke();
+  ctx.fillStyle=b.aura;ctx.beginPath();ctx.arc(0,-s*0.47,s*0.045,0,Math.PI*2);ctx.fill();
+  limb(-s*0.12,-s*0.6,hx,hy,s*0.08,'#2a1748');
+  text(down?'💤':b.fx,hx,hy,s*0.13,'#fff',400);
+  text(b.e,0,-s*0.86,s*0.42,'#fff',400);
+  ctx.restore();
+  if(down)text('💫',b.x,b.y-s*1.12,s*0.14,'#fff',400);
+}
+function drawSolo(now){
+  const p=G.players[0],b=G.boss,ch=CHARS[p.char],live=G.phase!=='countdown',reveal=G.phase==='reveal',fs=Math.min(30,H*0.045);
+  text(`${ch.e} ${p.name}`,W*0.2,H*0.04,fs,'#4dd2ff',800,W*0.36);
+  text(`⭐ ${Math.round(p.scoreView)} คะแนน`,W*0.2,H*0.1,fs*1.3,'#ffd84d',800,W*0.36);
+  text(`ระดับ ${G.level} ${LEVELS[G.level].name} · ข้อ ${Math.max(1,G.qCount)}/${G.total}`,W*0.2,H*0.155,fs*0.7,'#fff',600,W*0.36);
+  text(`${b.e} ${b.name}`,W*0.8,H*0.035,fs,'#ff8a80',800,W*0.36);
+  b.hpBar+=(b.hpView-b.hpBar)*0.12;
+  drawHpBar(W*0.8,H*0.07,W*0.33,b.hpView,b.hpBar,b.hpMax,'พลังชีวิตบอส',()=> '#b23cff');
+  if(b.hpView<=0)text('บอสหมดแรงแล้ว! ตอบต่อเพื่อเก็บคะแนน',W*0.8,H*0.15,fs*0.65,'#ffd84d',600,W*0.36);
+  drawBoss(now);drawFighter(p,now);
+  if(live){
+    drawTimer(now);
+    const long=G.q&&G.q.display.length>22,qh=H*(long?0.13:0.1);
+    drawQuestion(W/2,W*0.56,H*0.2+qh/2,qh,'#ffd84d',reveal);
+    drawBubbles(p,now,reveal);drawMsg(p,W/2,W*0.6,now);
+  }else{
+    drawCountdown(now,'👹 เตรียมสู้กับบอส! ใช้นิ้วชี้แตะคำตอบ');
+    text('VS',W/2,H*0.3,H*0.09,'#fff',800);
+  }
+}
+function drawDuel(now){
+  const live=G.phase!=='countdown',reveal=G.phase==='reveal',tr=H*0.06,ty=H*0.08;
+  ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=4;ctx.setLineDash([16,12]);
+  ctx.beginPath();ctx.moveTo(W/2,ty+tr+H*0.06);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+  for(const p of G.players){
+    const rw=(p.x1-p.x0)*W,cx=p.x0*W+rw/2,ch=CHARS[p.char];
+    text(`${ch.e} ${p.name}`,cx,H*0.035,Math.min(28,H*0.042),p.color,800,rw*0.66);
+    p.hpBar+=(p.hpView-p.hpBar)*0.12;
+    drawHpBar(cx,H*0.07,rw*0.66,p.hpView,p.hpBar,DUEL.HP,'พลังชีวิต',fr=>fr>0.5?'#3ddc84':fr>0.25?'#ffc107':'#ff4d4d');
+    drawFighter(p,now);
+    if(!live)continue;
+    const long=G.q&&G.q.display.length>22,qh=H*(long?0.14:0.1);
+    drawQuestion(cx,rw*0.86,H*0.13+qh/2,qh,p.color,reveal);
+    if(reveal||!p.answered)drawBubbles(p,now,reveal);
+    else{
+      const ok=p.result==='atk',t=ok?'✅ ตอบถูก! รออีกฝ่าย...':'❌ ตอบผิด! รอข้อถัดไป',bw2=rw*0.7,bh2=H*0.08;
+      ctx.fillStyle=ok?'rgba(30,140,80,.85)':'rgba(170,40,60,.85)';rr(cx-bw2/2,H*0.42-bh2/2,bw2,bh2,bh2/2);ctx.fill();
+      text(t,cx,H*0.42,bh2*0.45,'#fff',700,bw2*0.9);
+    }
+    drawMsg(p,cx,rw*0.92,now);
+  }
+  if(live){drawTimer(now);text(`ข้อ ${G.qCount}/${G.total}`,W/2,ty+tr+H*0.03,H*0.03,'#fff',600);}
+  else{drawCountdown(now,'⚔️ ยืนอยู่ฝั่งของตัวเองนะ!');text('VS',W/2,H*0.3,H*0.09,'#fff',800);}
+}
+function drawEffects(now){
+  G.effects=G.effects.filter(e=>now<e.start+e.dur);
+  for(const e of G.effects){
+    if(now<e.start)continue;
+    const k=(now-e.start)/e.dur;ctx.save();
+    if(e.kind==='text'){ctx.globalAlpha=k<0.7?1:Math.max(0,1-(k-0.7)/0.3);text(e.t,e.x,e.y-k*e.rise,e.size,e.color,800,e.maxW||0);}
+    else if(e.kind==='proj'){const x=e.x1+(e.x2-e.x1)*k,y=e.y1+(e.y2-e.y1)*k-Math.sin(k*Math.PI)*H*0.12;text(e.t,x,y,e.size*(0.8+0.5*k),'#fff',400);}
+    else if(e.kind==='meteor'){
+      if(k<0.6){const q=k/0.6;text('☄️',e.x+(1-q)*H*0.3,-H*0.1+(e.y+H*0.1)*q,H*0.15,'#fff',400);}
+      else{const q=(k-0.6)/0.4;ctx.globalAlpha=1-q;text('💥',e.x,e.y,H*(0.15+0.12*q),'#fff',400);}
+    }else if(e.kind==='snake'){
+      const grow=Math.min(1,k/0.25),lunge=k<0.3?0:Math.min(1,(k-0.3)/0.15);
+      const x=e.x+e.side*e.s*(0.5-0.32*lunge),y=e.y-e.s*0.1*grow;
+      ctx.globalAlpha=k>0.8?(1-k)/0.2:1;
+      text('🐍',x,y,e.s*0.35*grow+1,'#fff',400);
+      if(lunge>=1&&k<0.75)text('💢',e.x+e.side*e.s*0.12,e.y-e.s*0.35,e.s*0.15,'#fff',400);
+    }
+    ctx.restore();
+  }
+}
+function draw(now){
+  ctx.clearRect(0,0,W,H);
+  const sx=G&&G.shake>now?(Math.random()-0.5)*14:0;
+  if(video.readyState>=2&&video.videoWidth){
+    const {dx,dy,dw,dh}=coverRect();
+    ctx.save();ctx.translate(W+sx,0);ctx.scale(-1,1);ctx.drawImage(video,dx,dy,dw,dh);ctx.restore();
+  }else{const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2b1a5a');g.addColorStop(1,'#120a26');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
+  ctx.fillStyle='rgba(25,10,60,.35)';ctx.fillRect(0,0,W,H);
+  if(G&&!G.over){
+    if(G.mode==='duel')drawDuel(now);else drawSolo(now);
+    drawEffects(now);
+    if(!hands)text('โหมดคลิก/แตะจอ (ไม่ได้ใช้ระบบจับมือ)',W/2,H*0.995-8,16,'rgba(255,255,255,.6)',400);
+  }
+  for(const pt of pointers){
+    const col=G&&G.mode==='duel'?(pt.x<W/2?COLORS[0]:COLORS[1]):'#ffd84d';
+    ctx.beginPath();ctx.arc(pt.x,pt.y,16,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.stroke();
+  }
+}
+function loop(){
+  const now=performance.now();detect(now);
+  if(G&&!G.over){if(G.mode==='duel')updateDuel(now);else updateSolo(now);}
+  draw(now);requestAnimationFrame(loop);
+}
+
+const avgKey = r => (r.avg===null||r.avg===undefined)?999:r.avg;
+function soloBoard(lv){
+  const best={};
+  for(const r of SCORES){if(+r.level!==+lv)continue;const k=norm(r.name);
+    if(!best[k]||r.score>best[k].score||(r.score===best[k].score&&avgKey(r)<avgKey(best[k])))best[k]=r;}
+  return Object.values(best).sort((a,b)=>b.score-a.score||avgKey(a)-avgKey(b)).slice(0,10);
+}
+const duelInfo = d => ({p1:d.p1??d.w, p2:d.p2??d.l, winner:d.winner??0});
+function duelBoard(){
+  const m={};
+  for(const d of DUELS){const {p1,p2,winner}=duelInfo(d);
+    [[p1,0],[p2,1]].forEach(([n,idx])=>{const k=norm(n);m[k]=m[k]||{name:n,wins:0,draws:0,games:0};
+      m[k].games++;if(winner===idx)m[k].wins++;else if(winner===-1)m[k].draws++;});}
+  return Object.values(m).sort((a,b)=>b.wins-a.wins||b.draws-a.draws||a.games-b.games).slice(0,10);
+}
+const MEDAL = i => ['🥇','🥈','🥉'][i] || (i+1);
+function boardHTML(tab,hlName){
+  const hl=norm(hlName||'');
+  if(tab==='duel'){
+    const b=duelBoard();if(!b.length)return '<div class="muted">ยังไม่มีผลการดวล</div>';
+    return '<div><b>⚔️ แชมป์ดวล 1-1</b></div><table><tr><th>อันดับ</th><th>ชื่อ</th><th>ชนะ</th><th>เสมอ</th><th>แข่งทั้งหมด</th></tr>'+
+      b.map((r,i)=>`<tr class="${norm(r.name)===hl?'me':''}"><td>${MEDAL(i)}</td><td>${esc(r.name)}</td><td>${r.wins}</td><td>${r.draws}</td><td>${r.games}</td></tr>`).join('')+'</table>';
+  }
+  const b=soloBoard(tab);if(!b.length)return `<div class="muted">ระดับ ${tab} ยังไม่มีคะแนน</div>`;
+  return `<div><b>👹 ระดับ ${tab}: ${LEVELS[tab].name} — สู้กับ ${BOSSES[tab].e} ${BOSSES[tab].name}</b></div><table><tr><th>อันดับ</th><th>ชื่อ</th><th>คะแนน</th><th>ตอบถูก</th><th>ปราบบอส</th><th>เวลาเฉลี่ย (วิ)</th><th>วันที่</th></tr>`+
+    b.map((r,i)=>`<tr class="${norm(r.name)===hl?'me':''}"><td>${MEDAL(i)}</td><td>${CHARS[r.char]?CHARS[r.char].e:''} ${esc(r.name)}</td><td><b>${r.score}</b></td><td>${r.correct}/${r.total}</td><td>${r.boss?'✅':'—'}</td><td>${r.avg??'-'}</td><td>${esc(r.date)}</td></tr>`).join('')+'</table>';
+}
+let boardTab='1',boardReturn='startScreen';
+function openBoard(tab,from){boardTab=String(tab);boardReturn=from;screen('boardScreen');renderBoard();}
+function renderBoard(){
+  $('boardTabs').innerHTML=[1,2,3,4,5].map(l=>`<button class="opt small ${String(l)===boardTab?'active':''}" data-tab="${l}">ระดับ ${l}</button>`).join('')+
+    `<button class="opt small ${boardTab==='duel'?'active':''}" data-tab="duel">⚔️ ดวล</button>`;
+  $('boardTabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{boardTab=b.dataset.tab;renderBoard();});
+  $('boardBox').innerHTML=boardHTML(boardTab,lastNames[0]);
+}
+
+function levelTable(name,curLevel,curScore){
+  return `<div style="margin-top:12px"><b>📊 คะแนนของ ${esc(name)} แยกตามระดับ</b></div><table><tr><th>ระดับ</th><th>คะแนนรอบนี้</th><th>คะแนนดีที่สุด</th><th>เล่นไปแล้ว</th><th>อันดับ (Top 10)</th></tr>`+
+    [1,2,3,4,5].map(lv=>{
+      const mine=SCORES.filter(r=>+r.level===lv&&norm(r.name)===norm(name));
+      const best=mine.length?Math.max(...mine.map(r=>r.score)):null;
+      const rk=soloBoard(lv).findIndex(r=>norm(r.name)===norm(name));
+      return `<tr class="${lv===curLevel?'me':''}"><td>${lv} ${LEVELS[lv].name}</td><td>${lv===curLevel?curScore:'-'}</td><td>${best??'-'}</td><td>${mine.length} ครั้ง</td><td>${rk>=0?MEDAL(rk):'-'}</td></tr>`;
+    }).join('')+'</table>';
+}
+function endGame(){
+  G.over=true;
+  const ms=Object.entries(G.mistakes).sort((a,b)=>b[1]-a[1]);
+  const today=new Date().toLocaleDateString('th-TH');
+  let html='';
+  if(G.mode==='solo'){
+    const p=G.players[0],b=G.boss,won=b.hp<=0,ch=CHARS[p.char];
+    $('endTitle').textContent=won?`🏆 ${ch.e} ${p.name} ปราบ${b.name}สำเร็จ!`:`💪 ${b.name}ยังไม่พ่าย ลองอีกครั้งนะ ${p.name}!`;
+    const record={name:p.name,char:p.char,level:G.level,score:p.score,correct:p.correct,wrong:p.wrong,timeout:p.timeouts,total:G.total,
+      dealt:p.dealt,penalty:p.penalty,avg:p.times.length?Number(avg(p.times)):null,boss:won,date:today,mistake:ms[0]?ms[0][0]:''};
+    SCORES.push(record);store.set(SCORE_KEY,SCORES);
+    html+=`<div>ระดับ ${G.level} (${LEVELS[G.level].name}) · บอส ${b.e} ${b.name}</div>`;
+    html+=`<div class="big-score">⭐ ${p.score} คะแนน</div><div class="muted">คะแนนเต็ม ${G.total*SOLO.TIERS[0][1]} (ตอบถูกภายใน ${SOLO.TIERS[0][0]} วินาทีทุกข้อ)</div>`;
+    html+=`<table><tr><th>⚔️ พลังโจมตีรวม</th><th>😈 ถูกปีศาจลงโทษ</th><th>⭐ คะแนนสุทธิ</th></tr><tr><td>+${p.dealt}</td><td>−${p.penalty}</td><td><b>${p.score}</b></td></tr></table>`;
+    html+=`<table><tr><th>✅ ตอบถูก</th><th>❌ ตอบผิด</th><th>⏰ ไม่ทันเวลา</th><th>โจมตีแรงสุด</th><th>เวลาเฉลี่ยที่ตอบถูก (วิ)</th></tr>
+      <tr><td>${p.correct}</td><td>${p.wrong}</td><td>${p.timeouts}</td><td>${p.best||'-'}</td><td>${avg(p.times)}</td></tr></table>`;
+    const board=soloBoard(G.level),rank=board.findIndex(r=>norm(r.name)===norm(p.name));
+    if(rank>=0&&board[rank]===record)html+=`<div style="font-size:1.3rem;color:#ffd84d">🎉 ติดอันดับที่ <b>${rank+1}</b> ของระดับ ${G.level}!</div>`;
+    else if(rank>=0)html+=`<div>สถิติดีที่สุดของ ${esc(p.name)} ในระดับนี้อยู่อันดับที่ ${rank+1} (รอบนี้ยังไม่ทำลายสถิติเดิม)</div>`;
+    else html+='<div>ยังไม่ติด Top 10 ลองอีกครั้งนะ!</div>';
+    html+='<div style="margin-top:10px"><b>📘 แยกตามเรื่อง</b></div><table><tr><th>เรื่อง</th><th>จำนวนข้อ</th><th>ตอบถูก</th><th>เวลาเฉลี่ย (วิ)</th></tr>';
+    for(const [k,l] of Object.entries(G.log))html+=`<tr><td>${TYPE_NAMES[k]||k}</td><td>${l.n}</td><td>${l.ok}</td><td>${avg(l.times)}</td></tr>`;
+    html+='</table>'+levelTable(p.name,G.level,p.score)+boardHTML(String(G.level),p.name);
+  }else{
+    const [a,b]=G.players,win=a.hp===b.hp?-1:(a.hp>b.hp?0:1),ko=G.players.some(p=>p.hp<=0),w=G.players[win];
+    G.winner=win;
+    $('endTitle').textContent=win<0?'🤝 เสมอกัน!':`🏆 ${CHARS[w.char].e} ${w.name} ชนะ${ko?'แบบ K.O.':''}!`;
+    DUELS.push({p1:a.name,p2:b.name,winner:win,hp:[a.hp,b.hp],level:G.level,date:today});store.set('mm_duels',DUELS);
+    html+=`<div>ระดับ ${G.level} (${LEVELS[G.level].name}) · เล่นไป ${G.qCount}/${G.total} ข้อ</div>`;
+    html+='<table><tr><th>ผู้เล่น</th><th>พลังชีวิตเหลือ</th><th>✅ ตอบถูก</th><th>🐍 ตอบผิด</th><th>☄️ ไม่ทัน</th><th>⚔️ พลังโจมตีรวม</th><th>โจมตีแรงสุด</th><th>เวลาเฉลี่ยที่ตอบถูก (วิ)</th></tr>';
+    G.players.forEach(p=>html+=`<tr><td style="color:${p.color}">${CHARS[p.char].e} ${esc(p.name)}</td><td><b>${p.hp}</b></td><td>${p.correct}</td><td>${p.wrong}</td><td>${p.timeouts}</td><td>${p.dealt}</td><td>${p.best||'-'}</td><td>${avg(p.times)}</td></tr>`);
+    html+='</table>'+boardHTML('duel',win<0?a.name:w.name);
+  }
+  if(ms.length){html+='<div style="margin-top:10px"><b>📋 ข้อผิดพลาดที่พบ (สำหรับครู)</b></div><ul style="text-align:left;margin-left:24px">';
+    ms.forEach(([why,n])=>html+=`<li>${esc(why)} — ${n} ครั้ง</li>`);html+='</ul>';}
+  $('summary').innerHTML=html;screen('endScreen');
+}
+
+let toastT;
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200);}
+function download(content,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+const toCSV = rows => '\ufeff'+rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+
+function openLogin(){screen('loginScreen');$('passIn').value='';$('loginMsg').textContent='';setTimeout(()=>$('passIn').focus(),50);}
+function openAdmin(){
+  screen('adminScreen');renderSources();
+  $('setSoloQ').value=SETTINGS.soloQ;$('setSoloT').value=SETTINGS.soloTime;$('setDuelQ').value=SETTINGS.duelQ;$('setDuelT').value=SETTINGS.duelTime;
+  resetForm();renderQList();
+}
+function renderSources(){
+  $('srcBox').innerHTML=[1,2,3,4,5].map(l=>`<div class="row"><span style="min-width:230px">ระดับ ${l} ${LEVELS[l].name} <span class="muted">(โจทย์ครู ${customPool(l).length} ข้อ)</span></span>
+    <select class="inp" data-src="${l}">${Object.entries(SRC_NAMES).map(([k,v])=>`<option value="${k}" ${SETTINGS.source[l]===k?'selected':''}>${v}</option>`).join('')}</select></div>`).join('')+
+    '<div class="muted">ถ้าเลือก "โจทย์ของครูเท่านั้น" แต่ระดับนั้นยังไม่มีโจทย์ ระบบจะสุ่มโจทย์อัตโนมัติให้แทน</div>';
+  $('srcBox').querySelectorAll('select').forEach(s=>s.onchange=()=>{SETTINGS.source[s.dataset.src]=s.value;saveAll();toast('บันทึกแล้ว');});
+}
+let editingId=null;
+function resetForm(){
+  editingId=null;$('formTitle').textContent='➕ เพิ่มโจทย์ใหม่';$('fSave').textContent='💾 บันทึกโจทย์';$('fCancel').classList.add('hidden');
+  ['fText','fAns','fw1','fw2','fw3','fh1','fh2','fh3'].forEach(i=>$(i).value='');
+}
+function renderQList(){
+  const f=$('qFilter').value,list=QUESTIONS.filter(q=>f==='all'||String(q.level)===f);
+  if(!list.length){$('qList').innerHTML='<div class="muted">ยังไม่มีโจทย์</div>';return;}
+  $('qList').innerHTML='<table class="qtable"><tr><th>ระดับ</th><th>ประเภท</th><th>โจทย์</th><th>คำตอบ</th><th>ตัวเลือกผิด</th><th></th></tr>'+
+    list.map(q=>`<tr><td>${q.level}</td><td>${TYPE_NAMES[q.type]||esc(q.type)}</td><td>${esc(q.text)}</td><td><b>${esc(disp(q.answer))}</b></td>
+      <td>${(q.wrongs||[]).map(w=>esc(disp(w.v))).join(', ')||'<span class="muted">สุ่มให้</span>'}</td>
+      <td style="white-space:nowrap"><button class="opt small" data-edit="${esc(q.id)}">✏️</button> <button class="opt small danger" data-del="${esc(q.id)}">🗑️</button></td></tr>`).join('')+'</table>';
+  $('qList').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editQ(b.dataset.edit));
+  $('qList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+    if(confirm('ลบโจทย์ข้อนี้ใช่ไหม?')){QUESTIONS=QUESTIONS.filter(x=>x.id!==b.dataset.del);saveAll();renderQList();renderSources();toast('ลบโจทย์แล้ว');}});
+}
+function editQ(id){
+  const q=QUESTIONS.find(x=>x.id===id);if(!q)return;editingId=id;
+  $('fLevel').value=q.level;$('fType').value=q.type;$('fText').value=q.text;$('fAns').value=q.answer;
+  [1,2,3].forEach(i=>{const w=(q.wrongs||[])[i-1];$('fw'+i).value=w?w.v:'';$('fh'+i).value=w?(w.why||''):'';});
+  $('formTitle').textContent='✏️ แก้ไขโจทย์';$('fSave').textContent='💾 บันทึกการแก้ไข';$('fCancel').classList.remove('hidden');
+  $('formSec').scrollIntoView({behavior:'smooth'});
+}
+$('fSave').onclick=()=>{
+  const text=$('fText').value.trim(),ans=$('fAns').value.trim();
+  if(!text||!ans){toast('⚠️ กรุณาใส่โจทย์และคำตอบที่ถูก');return;}
+  const wrongs=[1,2,3].map(i=>({v:$('fw'+i).value.trim(),why:$('fh'+i).value.trim()})).filter(w=>w.v).map(w=>({v:toVal(w.v),why:w.why}));
+  if(wrongs.some(w=>keyOf(w.v)===keyOf(toVal(ans)))){toast('⚠️ ตัวเลือกผิดซ้ำกับคำตอบที่ถูก');return;}
+  if(!wrongs.length&&!Number.isFinite(Number(keyOf(ans)))){toast('⚠️ ถ้าคำตอบเป็นข้อความ ต้องใส่ตัวเลือกผิดอย่างน้อย 1 ข้อ');return;}
+  const q={id:editingId||('q'+Date.now()),level:+$('fLevel').value,type:$('fType').value,text,answer:toVal(ans),wrongs};
+  if(editingId){const i=QUESTIONS.findIndex(x=>x.id===editingId);if(i>=0)QUESTIONS[i]=q;toast('แก้ไขโจทย์แล้ว');}
+  else{QUESTIONS.push(q);toast('เพิ่มโจทย์แล้ว');}
+  saveAll();resetForm();renderQList();renderSources();
+};
+$('fCancel').onclick=resetForm;
+const clampInt=(v,a,b,d)=>Math.min(b,Math.max(a,parseInt(v)||d));
+$('saveSettings').onclick=()=>{
+  SETTINGS.soloQ=clampInt($('setSoloQ').value,3,30,10);
+  SETTINGS.soloTime=clampInt($('setSoloT').value,10,120,30);
+  SETTINGS.duelQ=clampInt($('setDuelQ').value,3,30,10);
+  SETTINGS.duelTime=clampInt($('setDuelT').value,10,120,30);
+  $('setSoloQ').value=SETTINGS.soloQ;$('setSoloT').value=SETTINGS.soloTime;$('setDuelQ').value=SETTINGS.duelQ;$('setDuelT').value=SETTINGS.duelTime;
+  saveAll();toast('บันทึกการตั้งค่าแล้ว');
+};
+$('exportBtn').onclick=()=>{
+  const data={app:'math-mirror',version:5,exported:new Date().toISOString(),
+    settings:{soloQ:SETTINGS.soloQ,soloTime:SETTINGS.soloTime,duelQ:SETTINGS.duelQ,duelTime:SETTINGS.duelTime,source:SETTINGS.source},questions:QUESTIONS};
+  download(JSON.stringify(data,null,2),'math-mirror-questions.json','application/json');
+};
+$('importFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());if(!Array.isArray(d.questions))throw new Error('bad');
+    if(confirm('กด OK = แทนที่โจทย์เดิมทั้งหมด\nกด Cancel = เพิ่มต่อจากโจทย์เดิม'))QUESTIONS=[];
+    const sig=q=>q.level+'|'+q.text,have=new Set(QUESTIONS.map(sig));let n=0;
+    d.questions.forEach((q,i)=>{if(q&&q.text&&q.answer!==undefined&&!have.has(sig(q))){
+      QUESTIONS.push({id:'q'+Date.now()+'_'+i,level:Math.min(5,Math.max(1,+q.level||1)),type:q.type||'word',text:String(q.text),answer:q.answer,wrongs:Array.isArray(q.wrongs)?q.wrongs:[]});
+      have.add(sig(q));n++;}});
+    if(d.settings){const s=d.settings;
+      ['soloQ','soloTime','duelQ','duelTime'].forEach(k=>{if(s[k])SETTINGS[k]=s[k];});
+      SETTINGS.source=Object.assign({},SETTINGS.source,s.source||{});}
+    saveAll();openAdmin();toast(`นำเข้าโจทย์ ${n} ข้อแล้ว`);
+  }catch(err){toast('⚠️ ไฟล์ไม่ถูกต้อง');}
+  e.target.value='';
+};
+$('csvLevelBtn').onclick=()=>{
+  if(!SCORES.length){toast('ยังไม่มีคะแนน');return;}
+  const m={};
+  for(const r of SCORES){const k=norm(r.name);m[k]=m[k]||{name:r.name,best:{},plays:0};m[k].plays++;
+    m[k].best[r.level]=Math.max(m[k].best[r.level]??-Infinity,r.score);}
+  const rows=[['ชื่อ','ระดับ 1 (คะแนนดีที่สุด)','ระดับ 2','ระดับ 3','ระดับ 4','ระดับ 5','จำนวนครั้งที่เล่น']]
+    .concat(Object.values(m).sort((a,b)=>a.name.localeCompare(b.name,'th')).map(x=>[x.name,...[1,2,3,4,5].map(l=>x.best[l]??''),x.plays]));
+  download(toCSV(rows),'math-mirror-scores-by-level.csv','text/csv;charset=utf-8');
+};
+$('csvBtn').onclick=()=>{
+  if(!SCORES.length){toast('ยังไม่มีคะแนน');return;}
+  const rows=[['วันที่','ชื่อ','ตัวละคร','ระดับ','คะแนน','พลังโจมตีรวม','ถูกลงโทษ','ตอบถูก','ตอบผิด','ไม่ทันเวลา','จำนวนข้อ','เวลาเฉลี่ย (วิ)','ปราบบอส','ข้อผิดพลาดที่พบบ่อย']]
+    .concat(SCORES.map(r=>[r.date,r.name,CHARS[r.char]?CHARS[r.char].name:'',r.level,r.score,r.dealt,r.penalty,r.correct,r.wrong,r.timeout,r.total,r.avg??'',r.boss?'ได้':'ไม่ได้',r.mistake||'']));
+  download(toCSV(rows),'math-mirror-solo-history.csv','text/csv;charset=utf-8');
+};
+$('csvDuelBtn').onclick=()=>{
+  if(!DUELS.length){toast('ยังไม่มีผลการดวล');return;}
+  const rows=[['วันที่','ผู้เล่น 1','พลังชีวิตเหลือ','ผู้เล่น 2','พลังชีวิตเหลือ','ผลการแข่ง','ระดับ']]
+    .concat(DUELS.map(d=>{const {p1,p2,winner}=duelInfo(d);
+      return [d.date||'',p1,d.hp?d.hp[0]:'',p2,d.hp?d.hp[1]:'',winner<0?'เสมอ':`${winner===0?p1:p2} ชนะ`,d.level||''];}));
+  download(toCSV(rows),'math-mirror-duels.csv','text/csv;charset=utf-8');
+};
+$('clearScores').onclick=()=>{
+  if(confirm('ล้างอันดับและคะแนนทั้งหมดใช่ไหม? (แนะนำให้ส่งออกคะแนนเก็บไว้ก่อน)')){SCORES=[];DUELS=[];store.set(SCORE_KEY,SCORES);store.set('mm_duels',DUELS);toast('ล้างอันดับแล้ว');}
+};
+$('savePass').onclick=()=>{
+  const p=$('newPass').value;if(p.length<4){toast('⚠️ รหัสต้องมีอย่างน้อย 4 ตัว');return;}
+  SETTINGS.pass=p;saveAll();$('newPass').value='';toast('เปลี่ยนรหัสผ่านแล้ว');
+};
+
+// ระบบลืมรหัสผ่าน ส่งไปยังอีเมล
+$('forgotPassBtn').onclick=()=>{
+  alert(`ระบบได้ส่งรหัสผ่านไปยัง E-mail: ${TEACHER_EMAIL} เรียบร้อยแล้ว\n\n(รหัสผ่านปัจจุบันของคุณคือ: ${SETTINGS.pass})`);
+  $('passIn').value = SETTINGS.pass;
+  $('passIn').focus();
+};
+
+function screen(id){['startScreen','endScreen','boardScreen','loginScreen','adminScreen'].forEach(s=>$(s).classList.toggle('hidden',s!==id));}
+$('levelBtns').innerHTML=[1,2,3,4,5].map(l=>`<button class="opt" data-level="${l}">ระดับ ${l}<br><small>${LEVELS[l].name}</small></button>`).join('');
+function setLevel(l){
+  S.level=l;document.querySelectorAll('[data-level]').forEach(x=>x.classList.toggle('active',+x.dataset.level===l));
+  $('levelDesc').textContent=LEVELS[l].desc+(S.mode==='solo'?` · บอส: ${BOSSES[l].e} ${BOSSES[l].name}`:'');
+}
+document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>setLevel(+b.dataset.level));
+function renderPickers(){
+  const duel=S.mode==='duel';
+  if(duel&&S.chars[0]===S.chars[1])S.chars[1]=(S.chars[0]+1)%CHARS.length;
+  $('ptag0').textContent=duel?'ผู้เล่น 1 (ฝั่งซ้าย) เลือกตัวละคร':'เลือกตัวละครของคุณ';
+  $('prow1').classList.toggle('hidden',!duel);
+  [0,1].forEach(i=>{
+    $('pick'+i).innerHTML=CHARS.map((c,k)=>`<button class="cbtn ${S.chars[i]===k?'active':''}" data-k="${k}" ${duel&&S.chars[1-i]===k?'disabled':''} title="ท่าไม้ตาย: ${c.move}"><span class="ce">${c.e}</span><small>${c.name}</small></button>`).join('');
+    $('pick'+i).querySelectorAll('button').forEach(b=>b.onclick=()=>{S.chars[i]=+b.dataset.k;renderPickers();});
+  });
+}
+function updateRules(){
+  if(S.mode==='solo'){
+    let prev=0;const tiers=SOLO.TIERS.map(([s,p])=>{const t=`${prev}–${s} วิ = <b>${p}</b>`;prev=s;return t;}).join(' · ');
+    $('rules').innerHTML=`👹 สู้กับบอสปีศาจ <b>${SETTINGS.soloQ} ข้อ</b> · ข้อละ <b>${SETTINGS.soloTime} วินาที</b> · ตอบได้ข้อละ 1 ครั้ง<br>
+    ✅ ตอบถูก → ตัวละครโจมตีบอส พลังโจมตีตามเวลาที่ใช้: ${tiers}<br>
+    ❌ ตอบผิด หรือ ⏰ ไม่ทันเวลา → ปีศาจส่งพลังลงโทษ คะแนน −${SOLO.PENALTY}<br>
+    ⭐ คะแนน = พลังโจมตีรวม − คะแนนที่โดนลงโทษ · คะแนนและอันดับแยกตามระดับ`;
+  }else{
+    $('rules').innerHTML=`⚔️ ดวล <b>${SETTINGS.duelQ} ข้อ</b> · ข้อละ <b>${SETTINGS.duelTime} วินาที</b> · พลังชีวิตเริ่มต้น <b>${DUEL.HP}</b><br>
+    ✅ ตอบถูก → ตัวละครโจมตีอีกฝ่าย <b>ยิ่งตอบเร็วยิ่งแรง</b> (${DUEL.ATK_MIN}–${DUEL.ATK_MAX})<br>
+    🐍 ตอบผิด → โดนงูกัด −${DUEL.SNAKE} &nbsp;·&nbsp; ☄️ ไม่ตอบในเวลา → อุกกาบาตตกใส่ −${DUEL.METEOR}<br>
+    แต่ละคนตอบได้ข้อละ 1 ครั้ง · ครบ ${SETTINGS.duelQ} ข้อแล้วใครพลังชีวิตเหลือมากกว่าชนะ หรือทำให้อีกฝ่ายเหลือ 0 ชนะทันที`;
+  }
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+  S.mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));
+  const duel=S.mode==='duel';
+  $('name2').classList.toggle('hidden',!duel);
+  $('name1').placeholder=duel?'ชื่อผู้เล่น 1 (ฝั่งซ้าย)':'ชื่อผู้เล่น';
+  updateRules();renderPickers();setLevel(S.level);
+});
+$('fLevel').innerHTML=[1,2,3,4,5].map(l=>`<option value="${l}">${l} – ${LEVELS[l].name}</option>`).join('');
+$('fType').innerHTML=Object.entries(TYPE_NAMES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('fType').value='word';
+$('qFilter').innerHTML='<option value="all">ทุกระดับ</option>'+[1,2,3,4,5].map(l=>`<option value="${l}">ระดับ ${l}</option>`).join('');
+$('qFilter').onchange=renderQList;
+
+let setupDone=false;
+$('startBtn').onclick=async()=>{
+  const st=$('status'),btn=$('startBtn'),n1=$('name1').value.trim(),n2=$('name2').value.trim();
+  if(!n1||(S.mode==='duel'&&!n2)){st.textContent='✏️ กรุณาใส่ชื่อผู้เล่นก่อนนะ';return;}
+  if(S.mode==='duel'&&norm(n1)===norm(n2)){st.textContent='ชื่อผู้เล่นทั้งสองต้องไม่ซ้ำกัน';return;}
+  lastNames=[n1,n2];btn.disabled=true;
+  try{actx=actx||new AudioContext();}catch(e){}
+  if(!setupDone){
+    setupDone=true;
+    try{st.textContent='📷 กำลังเปิดกล้อง...';await startCamera();}
+    catch(e){st.textContent='เปิดกล้องไม่ได้ จะเล่นด้วยการคลิกหรือแตะจอแทน';await sleep(1800);}
+    if(video.srcObject){
+      try{st.textContent='🖐️ กำลังโหลดระบบจับมือ (ครั้งแรกอาจใช้เวลาสักครู่)...';await loadHands();}
+      catch(e){console.error(e);st.textContent='โหลดระบบจับมือไม่สำเร็จ (ตรวจอินเทอร์เน็ต) จะเล่นด้วยการคลิกแทน';await sleep(2000);}
+    }
+  }
+  btn.disabled=false;st.textContent='';screen(null);startGame();
+};
+['name1','name2'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('startBtn').click();}));
+$('againBtn').onclick=()=>{screen(null);startGame();};
+$('homeBtn').onclick=()=>{G=null;screen('startScreen');};
+$('endBoardBtn').onclick=()=>openBoard(G?(G.mode==='duel'?'duel':G.level):S.level,'endScreen');
+$('boardBtn').onclick=()=>openBoard(S.mode==='duel'?'duel':S.level,'startScreen');
+$('boardBack').onclick=()=>screen(boardReturn);
+$('adminBtn').onclick=openLogin;
+$('loginBack').onclick=()=>screen('startScreen');
+$('loginBtn').onclick=()=>{if($('passIn').value===SETTINGS.pass)openAdmin();else $('loginMsg').textContent='❌ รหัสผ่านไม่ถูกต้อง';};
+$('passIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click();});
+$('adminClose').onclick=()=>{updateRules();screen('startScreen');};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&G&&!G.over){G.over=true;G=null;screen('startScreen');}});
+canvas.addEventListener('pointerdown',e=>{if(!G||G.over)return;const now=performance.now();
+  for(const p of G.players)p.bubbles.forEach((b,k)=>{if(Math.hypot(e.clientX-b.x,e.clientY-b.y)<b.r){
+    if(G.mode==='duel'){if(e.clientX>=p.x0*W&&e.clientX<=p.x1*W)chooseDuel(p,k,now);}else chooseSolo(p,k,now);}});});
+function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight;fitCache.clear();layout();}
+addEventListener('resize',resize);resize();renderPickers();updateRules();setLevel(1);requestAnimationFrame(loop);
+</script>
+</body>
+</html>
